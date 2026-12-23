@@ -17,16 +17,24 @@ if (-not (Test-Path $outDir)) {
     New-Item -ItemType Directory -Path $outDir | Out-Null
 }
 
-$outExe = Join-Path $outDir "ApexCrosshair.exe"
+# Clean legacy binary name if present
+$legacyExe = Join-Path $outDir "ApexCrosshair.exe"
+if (Test-Path $legacyExe) {
+    Remove-Item $legacyExe -Force
+}
+
+$outExe = Join-Path $outDir "CrosshairStudio.exe"
+$manifest = Join-Path $PSScriptRoot "src\app.manifest"
 $sources = Get-ChildItem -Path (Join-Path $PSScriptRoot "src") -Recurse -Filter "*.cs" | ForEach-Object { $_.FullName }
 
-Write-Host "Compiling ApexCrosshair.exe..." -ForegroundColor Cyan
+Write-Host "Compiling CrosshairStudio.exe..." -ForegroundColor Cyan
 
 & $csc `
     /nologo `
     /target:winexe `
     /optimize+ `
     /platform:anycpu `
+    "/win32manifest:$manifest" `
     "/out:$outExe" `
     "/r:$wpf\PresentationCore.dll" `
     "/r:$wpf\PresentationFramework.dll" `
@@ -44,10 +52,5 @@ if ($LASTEXITCODE -ne 0) {
 Write-Host "Build succeeded: $outExe" -ForegroundColor Green
 
 if ($RunTest) {
-    Write-Host "Running automated self-test..." -ForegroundColor Cyan
-    $proc = Start-Process -FilePath $outExe -ArgumentList "--self-test" -Wait -PassThru
-    if ($proc.ExitCode -ne 0) {
-        throw "Self-test failed with exit code $($proc.ExitCode)"
-    }
-    Write-Host "Self-test passed (exit code 0)!" -ForegroundColor Green
+    & (Join-Path $PSScriptRoot "verify-safety.ps1")
 }

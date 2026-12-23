@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Runtime.InteropServices;
 
-namespace ApexCrosshair.Native
+namespace CrosshairStudio.Native
 {
     public static class Win32Interop
     {

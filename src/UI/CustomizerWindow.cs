@@ -7,11 +7,11 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using ApexCrosshair.Models;
-using ApexCrosshair.Rendering;
-using ApexCrosshair.Services;
+using CrosshairStudio.Models;
+using CrosshairStudio.Rendering;
+using CrosshairStudio.Services;
 
-namespace ApexCrosshair.UI
+namespace CrosshairStudio.UI
 {
     public class CustomizerWindow : Window
     {
@@ -97,14 +97,14 @@ namespace ApexCrosshair.UI
         private TextBlock _offsetXVal;
         private Slider _offsetYSlider;
         private TextBlock _offsetYVal;
-        private CheckBox _reinforceTopmostCheck;
+        private TextBlock _footprintInfoText;
 
         public CustomizerWindow(AppConfig config, OverlayWindow overlay)
         {
             _config = config;
             _overlay = overlay;
 
-            Title = "Apex Crosshair Overlay Studio";
+            Title = "Crosshair Overlay Studio";
             Width = 980;
             Height = 760;
             MinWidth = 880;
@@ -174,14 +174,14 @@ namespace ApexCrosshair.UI
             StackPanel titleTextStack = new StackPanel();
             titleTextStack.Children.Add(new TextBlock
             {
-                Text = "APEX CROSSHAIR // OVERLAY STUDIO",
+                Text = "CROSSHAIR // OVERLAY STUDIO",
                 FontSize = 16,
                 FontWeight = FontWeights.Bold,
                 Foreground = TextPrimary
             });
             titleTextStack.Children.Add(new TextBlock
             {
-                Text = "Click-through Win32 gaming reticle customizer",
+                Text = "External shrink-wrapped desktop reticle widget (zero hooks / zero memory access)",
                 FontSize = 11.5,
                 Foreground = TextMuted
             });
@@ -242,7 +242,7 @@ namespace ApexCrosshair.UI
             };
             TextBlock tipText = new TextBlock
             {
-                Text = "Apex Legends Setup: Set Display Mode to Borderless Window in Apex Video Settings. This overlay is 100% external & click-through (no game memory/DLL injection, Easy Anti-Cheat safe).",
+                Text = "Anti-Cheat Safe Mode: Set game Display Mode to Borderless Window. Uses a tiny shrink-wrapped desktop widget with zero DLL/DirectX hooks, zero process/memory handles, zero low-level input hooks, and zero background z-order polling.",
                 FontSize = 11.5,
                 Foreground = BrushFromHex("#79C0FF"),
                 TextWrapping = TextWrapping.Wrap
@@ -461,7 +461,7 @@ namespace ApexCrosshair.UI
         private UIElement BuildHotkeysCard()
         {
             StackPanel sp = new StackPanel();
-            sp.Children.Add(CreateSectionHeader("IN-GAME GLOBAL HOTKEYS", "Works while playing Apex without Alt-Tab"));
+            sp.Children.Add(CreateSectionHeader("IN-GAME GLOBAL HOTKEYS", "Registered via standard OS RegisterHotKey (no input hooks)"));
 
             sp.Children.Add(CreateHotkeyRow("F8", "Show / Hide Crosshair Overlay"));
             sp.Children.Add(CreateHotkeyRow("F9", "Cycle Saved Crosshair Presets"));
@@ -739,9 +739,29 @@ namespace ApexCrosshair.UI
             sp.Children.Add(BuildOffsetRow("Horizontal Offset X (px)", out _offsetXSlider, out _offsetXVal));
             sp.Children.Add(BuildOffsetRow("Vertical Offset Y (px)", out _offsetYSlider, out _offsetYVal));
 
-            _reinforceTopmostCheck = CreateStyledCheckBox("Continuously Reinforce Topmost Z-Order Over Borderless Games", OnSettingChanged);
-            _reinforceTopmostCheck.Margin = new Thickness(0, 8, 0, 0);
-            sp.Children.Add(_reinforceTopmostCheck);
+            Grid syncRow = new Grid { Margin = new Thickness(0, 8, 0, 0) };
+            syncRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            syncRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _footprintInfoText = new TextBlock
+            {
+                Text = "Active Overlay Footprint: 46x46 px (Shrink-wrapped micro-window)",
+                FontSize = 11.5,
+                Foreground = AccentGreen,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(_footprintInfoText, 0);
+            syncRow.Children.Add(_footprintInfoText);
+
+            Button resyncBtn = CreateStyledButton("Re-Sync Topmost", BgInput, AccentCyan, false);
+            resyncBtn.Click += (s, e) =>
+            {
+                _overlay.ResyncTopmostOnce();
+                ShowFeedback("Re-synced overlay topmost z-order.", false);
+            };
+            Grid.SetColumn(resyncBtn, 1);
+            syncRow.Children.Add(resyncBtn);
+            sp.Children.Add(syncRow);
 
             return WrapCard(sp);
         }
@@ -1037,7 +1057,6 @@ namespace ApexCrosshair.UI
                 }
                 _offsetXSlider.Value = s.OffsetX;
                 _offsetYSlider.Value = s.OffsetY;
-                _reinforceTopmostCheck.IsChecked = s.AlwaysReinforceTopmost;
 
                 UpdateValueReadouts();
                 UpdateOverlayStatusHeader();
@@ -1070,6 +1089,12 @@ namespace ApexCrosshair.UI
 
             _offsetXVal.Text = ((int)Math.Round(_offsetXSlider.Value)) + " px";
             _offsetYVal.Text = ((int)Math.Round(_offsetYSlider.Value)) + " px";
+
+            if (_footprintInfoText != null && _config != null && _config.ActiveSettings != null)
+            {
+                int dim = (int)Math.Round(_config.ActiveSettings.CalculateRequiredOverlayDiameter());
+                _footprintInfoText.Text = string.Format("Active Overlay Footprint: {0}x{0} px (Shrink-wrapped micro-window)", dim);
+            }
         }
 
         private void ApplyHexColor(string hex)
@@ -1187,7 +1212,6 @@ namespace ApexCrosshair.UI
             }
             s.OffsetX = (int)Math.Round(_offsetXSlider.Value);
             s.OffsetY = (int)Math.Round(_offsetYSlider.Value);
-            s.AlwaysReinforceTopmost = _reinforceTopmostCheck.IsChecked == true;
 
             UpdateValueReadouts();
             CommitAndRender();
@@ -1310,7 +1334,7 @@ namespace ApexCrosshair.UI
         {
             _config.Profiles = AppConfig.GetDefaultPresets();
             ApplyProfileByIndex(0);
-            ShowFeedback("Restored built-in Apex Legends presets.", false);
+            ShowFeedback("Restored built-in reticle presets.", false);
         }
 
         private void CopyShareCodeToClipboard()

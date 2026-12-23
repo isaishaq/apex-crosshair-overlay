@@ -2,9 +2,9 @@ using System;
 using System.IO;
 using System.Text;
 using System.Web.Script.Serialization;
-using ApexCrosshair.Models;
+using CrosshairStudio.Models;
 
-namespace ApexCrosshair.Services
+namespace CrosshairStudio.Services
 {
     public static class ConfigService
     {
@@ -31,7 +31,7 @@ namespace ApexCrosshair.Services
             {
                 string appData = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "ApexCrosshair");
+                    "CrosshairStudio");
                 if (!Directory.Exists(appData))
                 {
                     Directory.CreateDirectory(appData);

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace ApexCrosshair.Models
+namespace CrosshairStudio.Models
 {
     public class CrosshairSettings
     {
@@ -39,11 +39,10 @@ namespace ApexCrosshair.Models
         public int MonitorIndex { get; set; }
         public int OffsetX { get; set; }
         public int OffsetY { get; set; }
-        public bool AlwaysReinforceTopmost { get; set; }
 
         public CrosshairSettings()
         {
-            Name = "Apex Pro Cyan";
+            Name = "Pro Cyan (AR / SMG)";
             OverlayVisible = true;
 
             ColorHex = "#00F0FF";
@@ -71,7 +70,39 @@ namespace ApexCrosshair.Models
             MonitorIndex = 0;
             OffsetX = 0;
             OffsetY = 0;
-            AlwaysReinforceTopmost = true;
+        }
+
+        public double CalculateRequiredOverlayDiameter()
+        {
+            double maxRadius = 10.0;
+
+            if (ShowDot)
+            {
+                maxRadius = Math.Max(maxRadius, (DotSize / 2.0) + 2.0);
+            }
+
+            if (ShowLines)
+            {
+                // Account for diagonal extent if rotated
+                double armExtent = LineGap + LineLength + (LineThickness / 2.0) + 2.0;
+                maxRadius = Math.Max(maxRadius, armExtent);
+            }
+
+            if (ShowCircle)
+            {
+                double ringExtent = CircleRadius + CircleThickness + 2.0;
+                maxRadius = Math.Max(maxRadius, ringExtent);
+            }
+
+            if (ShowOutline)
+            {
+                maxRadius += OutlineThickness + 2.0;
+            }
+
+            // Tight bounding box (min 36x36 px, max 240x240 px) so the window never resembles a full-screen viewport overlay
+            double diameter = Math.Ceiling((maxRadius + 6.0) * 2.0);
+            if (diameter % 2 != 0) diameter += 1.0;
+            return Math.Max(36.0, Math.Min(240.0, diameter));
         }
 
         public CrosshairSettings Clone()
@@ -99,8 +130,7 @@ namespace ApexCrosshair.Models
                 CircleThickness = this.CircleThickness,
                 MonitorIndex = this.MonitorIndex,
                 OffsetX = this.OffsetX,
-                OffsetY = this.OffsetY,
-                AlwaysReinforceTopmost = this.AlwaysReinforceTopmost
+                OffsetY = this.OffsetY
             };
         }
 
@@ -147,7 +177,7 @@ namespace ApexCrosshair.Models
             {
                 new CrosshairSettings
                 {
-                    Name = "Apex Pro Cyan (AR / SMG)",
+                    Name = "Pro Cyan (AR / SMG)",
                     ColorHex = "#00F0FF",
                     MasterOpacity = 0.95,
                     ShowOutline = true,
@@ -166,7 +196,7 @@ namespace ApexCrosshair.Models
                 },
                 new CrosshairSettings
                 {
-                    Name = "Wingman Precision Dot",
+                    Name = "Precision Dot (Marksman / Pistol)",
                     ColorHex = "#00FF66",
                     MasterOpacity = 1.0,
                     ShowOutline = true,

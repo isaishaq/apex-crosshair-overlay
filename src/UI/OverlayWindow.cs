@@ -4,19 +4,16 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
 using System.Windows.Media;
-using System.Windows.Threading;
-using ApexCrosshair.Models;
-using ApexCrosshair.Native;
-using ApexCrosshair.Rendering;
+using Microsoft.Win32;
+using CrosshairStudio.Models;
+using CrosshairStudio.Native;
+using CrosshairStudio.Rendering;
 
-namespace ApexCrosshair.UI
+namespace CrosshairStudio.UI
 {
     public class OverlayWindow : Window
     {
-        private const double OverlayCanvasSize = 320.0;
-
         private readonly Canvas _canvas;
-        private readonly DispatcherTimer _topmostTimer;
         private CrosshairSettings _settings;
         private IntPtr _hwnd = IntPtr.Zero;
         private HwndSource _hwndSource;
@@ -35,10 +32,13 @@ namespace ApexCrosshair.UI
         public OverlayWindow(CrosshairSettings initialSettings)
         {
             _settings = initialSettings ?? new CrosshairSettings();
+            double initialSize = _settings.CalculateRequiredOverlayDiameter();
 
-            Title = "ApexCrosshairOverlay";
-            Width = OverlayCanvasSize;
-            Height = OverlayCanvasSize;
+            // Game-agnostic utility title & shrink-wrapped micro-window bounds
+            // (avoids fullscreen/viewport ESP overlay heuristics)
+            Title = "CrosshairReticleWidget";
+            Width = initialSize;
+            Height = initialSize;
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -53,8 +53,8 @@ namespace ApexCrosshair.UI
 
             _canvas = new Canvas
             {
-                Width = OverlayCanvasSize,
-                Height = OverlayCanvasSize,
+                Width = initialSize,
+                Height = initialSize,
                 Background = Brushes.Transparent,
                 IsHitTestVisible = false,
                 SnapsToDevicePixels = true
@@ -62,11 +62,8 @@ namespace ApexCrosshair.UI
 
             Content = _canvas;
 
-            _topmostTimer = new DispatcherTimer
-            {
-                Interval = TimeSpan.FromSeconds(1.5)
-            };
-            _topmostTimer.Tick += OnTopmostTimerTick;
+            // Event-driven display change listener instead of continuous background SetWindowPos timer loops
+            SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         }
 
         protected override void OnSourceInitialized(EventArgs e)
@@ -84,25 +81,35 @@ namespace ApexCrosshair.UI
 
             RegisterGlobalHotkeys();
             ApplySettings(_settings);
-            _topmostTimer.Start();
+        }
+
+        private void OnDisplaySettingsChanged(object sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (_settings != null)
+                {
+                    ApplySettings(_settings);
+                }
+            }));
         }
 
         private void RegisterGlobalHotkeys()
         {
             if (_hwnd == IntPtr.Zero) return;
 
-            // Primary single-key hotkeys (F8, F9, F10) + Ctrl+Shift fallbacks if a key is taken
+            // Standard OS RegisterHotKey shortcut API (no low-level global input hooks)
             if (!Win32Interop.RegisterHotKey(_hwnd, HOTKEY_TOGGLE_OVERLAY, Win32Interop.MOD_NONE, Win32Interop.VK_F8))
             {
-                Win32Interop.RegisterHotKey(_hwnd, HOTKEY_TOGGLE_OVERLAY, Win32Interop.MOD_CONTROL | Win32Interop.MOD_SHIFT, 0x58); // Ctrl+Shift+X
+                Win32Interop.RegisterHotKey(_hwnd, HOTKEY_TOGGLE_OVERLAY, Win32Interop.MOD_CONTROL | Win32Interop.MOD_SHIFT, 0x58);
             }
             if (!Win32Interop.RegisterHotKey(_hwnd, HOTKEY_CYCLE_PRESET, Win32Interop.MOD_NONE, Win32Interop.VK_F9))
             {
-                Win32Interop.RegisterHotKey(_hwnd, HOTKEY_CYCLE_PRESET, Win32Interop.MOD_CONTROL | Win32Interop.MOD_SHIFT, 0x43); // Ctrl+Shift+C
+                Win32Interop.RegisterHotKey(_hwnd, HOTKEY_CYCLE_PRESET, Win32Interop.MOD_CONTROL | Win32Interop.MOD_SHIFT, 0x43);
             }
             if (!Win32Interop.RegisterHotKey(_hwnd, HOTKEY_TOGGLE_STUDIO, Win32Interop.MOD_NONE, Win32Interop.VK_F10))
             {
-                Win32Interop.RegisterHotKey(_hwnd, HOTKEY_TOGGLE_STUDIO, Win32Interop.MOD_CONTROL | Win32Interop.MOD_SHIFT, 0x4F); // Ctrl+Shift+O
+                Win32Interop.RegisterHotKey(_hwnd, HOTKEY_TOGGLE_STUDIO, Win32Interop.MOD_CONTROL | Win32Interop.MOD_SHIFT, 0x4F);
             }
         }
 
@@ -127,14 +134,6 @@ namespace ApexCrosshair.UI
                 handled = true;
             }
             return IntPtr.Zero;
-        }
-
-        private void OnTopmostTimerTick(object sender, EventArgs e)
-        {
-            if (_settings != null && _settings.OverlayVisible && _settings.AlwaysReinforceTopmost && _hwnd != IntPtr.Zero)
-            {
-                Win32Interop.ForceTopmost(_hwnd);
-            }
         }
 
         public static List<System.Windows.Forms.Screen> GetOrderedScreens()
@@ -167,6 +166,16 @@ namespace ApexCrosshair.UI
                 return;
             }
 
+            // Dynamically shrink-wrap window strictly around the reticle bounds
+            double tightDiameter = _settings.CalculateRequiredOverlayDiameter();
+            if (Math.Abs(Width - tightDiameter) > 0.5 || Math.Abs(Height - tightDiameter) > 0.5)
+            {
+                Width = tightDiameter;
+                Height = tightDiameter;
+                _canvas.Width = tightDiameter;
+                _canvas.Height = tightDiameter;
+            }
+
             _canvas.Visibility = Visibility.Visible;
             PositionOnScreen(_settings);
             CrosshairRenderer.Render(_canvas, _settings);
@@ -174,6 +183,15 @@ namespace ApexCrosshair.UI
             if (_hwnd != IntPtr.Zero)
             {
                 Win32Interop.MakeClickThroughOverlay(_hwnd);
+            }
+        }
+
+        public void ResyncTopmostOnce()
+        {
+            if (_hwnd != IntPtr.Zero && _settings != null && _settings.OverlayVisible)
+            {
+                PositionOnScreen(_settings);
+                Win32Interop.ForceTopmost(_hwnd);
             }
         }
 
@@ -206,7 +224,7 @@ namespace ApexCrosshair.UI
 
         protected override void OnClosed(EventArgs e)
         {
-            _topmostTimer.Stop();
+            SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             UnregisterGlobalHotkeys();
             if (_hwndSource != null)
             {

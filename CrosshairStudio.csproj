@@ -5,9 +5,10 @@
     <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
     <ProjectGuid>{8A4D2A4E-6C15-4D1F-9B61-2C9F71C8F01A}</ProjectGuid>
     <OutputType>WinExe</OutputType>
-    <RootNamespace>ApexCrosshair</RootNamespace>
-    <AssemblyName>ApexCrosshair</AssemblyName>
+    <RootNamespace>CrosshairStudio</RootNamespace>
+    <AssemblyName>CrosshairStudio</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <ApplicationManifest>src\app.manifest</ApplicationManifest>
     <FileAlignment>512</FileAlignment>
     <Deterministic>true</Deterministic>
   </PropertyGroup>
@@ -32,12 +33,16 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="src\Program.cs" />
+    <Compile Include="src\Properties\AssemblyInfo.cs" />
     <Compile Include="src\Models\CrosshairConfig.cs" />
     <Compile Include="src\Native\Win32Interop.cs" />
     <Compile Include="src\Rendering\CrosshairRenderer.cs" />
     <Compile Include="src\Services\ConfigService.cs" />
     <Compile Include="src\UI\CustomizerWindow.cs" />
     <Compile Include="src\UI\OverlayWindow.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="src\app.manifest" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

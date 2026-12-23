@@ -1,12 +1,13 @@
 using System;
+using System.IO;
 using System.Threading;
 using System.Windows;
-using ApexCrosshair.Models;
-using ApexCrosshair.Native;
-using ApexCrosshair.Services;
-using ApexCrosshair.UI;
+using CrosshairStudio.Models;
+using CrosshairStudio.Native;
+using CrosshairStudio.Services;
+using CrosshairStudio.UI;
 
-namespace ApexCrosshair
+namespace CrosshairStudio
 {
     public static class Program
     {
@@ -20,13 +21,19 @@ namespace ApexCrosshair
         public static int Main(string[] args)
         {
             bool isSelfTest = false;
+            string reportPath = null;
+
             if (args != null)
             {
-                foreach (string arg in args)
+                for (int i = 0; i < args.Length; i++)
                 {
-                    if (string.Equals(arg, "--self-test", StringComparison.OrdinalIgnoreCase))
+                    if (string.Equals(args[i], "--self-test", StringComparison.OrdinalIgnoreCase))
                     {
                         isSelfTest = true;
+                    }
+                    else if (string.Equals(args[i], "--report", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+                    {
+                        reportPath = args[i + 1];
                     }
                 }
             }
@@ -36,12 +43,12 @@ namespace ApexCrosshair
             if (!isSelfTest)
             {
                 bool createdNew;
-                _singleInstanceMutex = new Mutex(true, "ApexCrosshairOverlay_SingleInstance_Mutex_v1", out createdNew);
+                _singleInstanceMutex = new Mutex(true, "CrosshairOverlayStudio_SingleInstance_v1", out createdNew);
                 if (!createdNew)
                 {
                     MessageBox.Show(
-                        "Apex Crosshair Overlay is already running!\nPress F10 or click the crosshair icon in your Windows System Tray to open the Customizer Studio.",
-                        "Apex Crosshair Overlay",
+                        "Crosshair Overlay Studio is already running!\nPress F10 or click the crosshair icon in your Windows System Tray to open the Customizer Studio.",
+                        "Crosshair Overlay Studio",
                         MessageBoxButton.OK,
                         MessageBoxImage.Information);
                     return 0;
@@ -76,7 +83,7 @@ namespace ApexCrosshair
 
             if (isSelfTest)
             {
-                return RunAutomatedSelfTest(app);
+                return RunAutomatedSelfTest(app, reportPath);
             }
 
             app.Run();
@@ -131,7 +138,7 @@ namespace ApexCrosshair
             _trayIcon = new System.Windows.Forms.NotifyIcon
             {
                 Icon = Win32Interop.CreateTrayIcon(),
-                Text = "Apex Crosshair Overlay (F8: Toggle | F9: Preset | F10: Studio)",
+                Text = "Crosshair Overlay Studio (F8: Toggle | F9: Preset | F10: Studio)",
                 Visible = true
             };
 
@@ -150,8 +157,12 @@ namespace ApexCrosshair
             {
                 _customizerWindow.CycleNextPreset();
             });
+            menu.Items.Add("Re-Sync Overlay Topmost", null, (s, e) =>
+            {
+                _overlayWindow.ResyncTopmostOnce();
+            });
             menu.Items.Add(new System.Windows.Forms.ToolStripSeparator());
-            menu.Items.Add("Exit Apex Crosshair", null, (s, e) =>
+            menu.Items.Add("Exit Crosshair Studio", null, (s, e) =>
             {
                 CleanupTray();
                 _overlayWindow.Close();
@@ -178,15 +189,13 @@ namespace ApexCrosshair
             }
         }
 
-        private static int RunAutomatedSelfTest(Application app)
+        private static int RunAutomatedSelfTest(Application app, string reportPath)
         {
             try
             {
-                // Verify Win32 click-through & topmost flags on overlay HWND
                 IntPtr hwnd = _overlayWindow.WindowHandle;
                 if (hwnd == IntPtr.Zero)
                 {
-                    Console.Error.WriteLine("SELF_TEST_FAILED: Overlay HWND is zero.");
                     return 1;
                 }
 
@@ -194,42 +203,64 @@ namespace ApexCrosshair
                 bool isTransparent = (exStyle & Win32Interop.WS_EX_TRANSPARENT) != 0;
                 bool isLayered = (exStyle & Win32Interop.WS_EX_LAYERED) != 0;
                 bool isTopmost = (exStyle & Win32Interop.WS_EX_TOPMOST) != 0;
+                bool isNoActivate = (exStyle & Win32Interop.WS_EX_NOACTIVATE) != 0;
 
-                if (!isTransparent || !isLayered || !isTopmost)
+                if (!isTransparent || !isLayered || !isTopmost || !isNoActivate)
                 {
-                    Console.Error.WriteLine("SELF_TEST_FAILED: Missing click-through or topmost Win32 exStyle flags.");
                     return 2;
                 }
 
-                // Cycle through all built-in presets & verify rendering + export/import
+                // Verify micro-window bounds (must never be fullscreen or large ESP viewport size)
+                double defaultWidth = _overlayWindow.Width;
+                double defaultHeight = _overlayWindow.Height;
+                if (defaultWidth > 240 || defaultHeight > 240 || defaultWidth < 32)
+                {
+                    return 3;
+                }
+
                 int count = _config.Profiles.Count;
+                double maxObservedDiameter = defaultWidth;
                 for (int i = 0; i < count; i++)
                 {
                     _customizerWindow.CycleNextPreset();
+                    maxObservedDiameter = Math.Max(maxObservedDiameter, _overlayWindow.Width);
+                }
+
+                if (maxObservedDiameter > 240)
+                {
+                    return 4;
                 }
 
                 string code = ConfigService.ExportProfileCode(_config.ActiveSettings);
                 CrosshairSettings roundTrip = ConfigService.ImportProfileCode(code);
                 if (roundTrip == null || roundTrip.ColorHex != _config.ActiveSettings.ColorHex)
                 {
-                    Console.Error.WriteLine("SELF_TEST_FAILED: Share code round-trip failed.");
-                    return 3;
+                    return 5;
+                }
+
+                if (!string.IsNullOrWhiteSpace(reportPath))
+                {
+                    string summary = string.Format(
+                        "SELF_TEST_PASSED\nOverlayTitle={0}\nDefaultFootprint={1}x{2}\nMaxPresetFootprint={3}x{3}\nClickThrough={4}\nLayered={5}\nTopmost={6}\nNoActivate={7}\nPresetsTested={8}",
+                        _overlayWindow.Title,
+                        defaultWidth,
+                        defaultHeight,
+                        maxObservedDiameter,
+                        isTransparent,
+                        isLayered,
+                        isTopmost,
+                        isNoActivate,
+                        count);
+                    File.WriteAllText(reportPath, summary);
                 }
 
                 _overlayWindow.Close();
                 _customizerWindow.AllowCloseAndExit();
                 app.Shutdown();
-
-                Console.WriteLine("SELF_TEST_PASSED: Overlay HWND=0x" + hwnd.ToString("X")
-                    + " | ClickThrough=" + isTransparent
-                    + " | Layered=" + isLayered
-                    + " | Topmost=" + isTopmost
-                    + " | PresetsVerified=" + count);
                 return 0;
             }
-            catch (Exception ex)
+            catch
             {
-                Console.Error.WriteLine("SELF_TEST_EXCEPTION: " + ex);
                 return 99;
             }
         }

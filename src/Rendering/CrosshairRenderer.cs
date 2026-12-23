@@ -3,9 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using ApexCrosshair.Models;
+using CrosshairStudio.Models;
 
-namespace ApexCrosshair.Rendering
+namespace CrosshairStudio.Rendering
 {
     public static class CrosshairRenderer
     {
