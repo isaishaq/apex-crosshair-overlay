@@ -6,6 +6,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+$ProgressPreference = "SilentlyContinue"
 
 # Elevated step: trusts signing certificate, enables sideloading, installs package, and adds LoopbackExempt in one prompt
 if ($ElevatedStep) {
