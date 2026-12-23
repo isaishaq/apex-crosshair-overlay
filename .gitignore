@@ -1,0 +1,13 @@
+# Build outputs
+bin/
+obj/
+dist/
+
+# User runtime configuration
+settings.json
+*.tmp
+
+# Visual Studio / IDE files
+.vs/
+*.user
+*.suo
