@@ -1,0 +1,59 @@
+<Page
+    x:Class="CrosshairGameBarWidget.CrosshairWidgetPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="Transparent">
+
+    <Grid x:Name="RootGrid" Background="Transparent" SizeChanged="OnRootGridSizeChanged">
+        <!-- 1:1 Click-Through Reticle Vector Layer -->
+        <Canvas x:Name="ReticleCanvas"
+                HorizontalAlignment="Stretch"
+                VerticalAlignment="Stretch"
+                IsHitTestVisible="False" />
+
+        <!-- Helper controls shown ONLY while Xbox Game Bar (Win+G) is open; completely hidden when pinned in-game -->
+        <Border x:Name="ForegroundChrome"
+                VerticalAlignment="Bottom"
+                HorizontalAlignment="Stretch"
+                Margin="6"
+                Padding="8,6"
+                CornerRadius="6"
+                Background="#DD0D1117"
+                BorderBrush="#4400F0FF"
+                BorderThickness="1">
+            <StackPanel Spacing="4">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="6" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0"
+                            Content="Center Screen"
+                            Click="OnCenterClicked"
+                            HorizontalAlignment="Stretch"
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            Padding="6,4"
+                            Background="#1C2430"
+                            Foreground="#00F0FF" />
+                    <Button Grid.Column="2"
+                            Content="Next Preset"
+                            Click="OnCyclePresetClicked"
+                            HorizontalAlignment="Stretch"
+                            FontSize="11"
+                            FontWeight="SemiBold"
+                            Padding="6,4"
+                            Background="#1C2430"
+                            Foreground="#F0F6FC" />
+                </Grid>
+                <TextBlock x:Name="SyncStatusText"
+                           Text="Click Pin at top-right, then press Win+G"
+                           FontSize="10"
+                           Foreground="#8B949E"
+                           TextAlignment="Center"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Page>

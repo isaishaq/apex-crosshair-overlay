@@ -1,0 +1,23 @@
+<Page
+    x:Class="CrosshairGameBarWidget.MainPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    Background="#0D1117">
+
+    <Grid Padding="32" MaxWidth="620" HorizontalAlignment="Center" VerticalAlignment="Center">
+        <Border Background="#161B22" BorderBrush="#262C36" BorderThickness="1" CornerRadius="10" Padding="24">
+            <StackPanel Spacing="14">
+                <TextBlock Text="CROSSHAIR STUDIO // XBOX GAME BAR EXTENSION"
+                           FontSize="18" FontWeight="Bold" Foreground="#00F0FF" />
+                <TextBlock Text="Exclusive Fullscreen Mode is installed and ready!"
+                           FontSize="15" FontWeight="SemiBold" Foreground="#00E676" />
+                <TextBlock TextWrapping="Wrap" Foreground="#C9D1D9" FontSize="13.5" LineHeight="21"
+                           Text="1. Launch Apex Legends (or any FPS game) in Exclusive Fullscreen mode.&#x0a;2. Press Windows Key + G to open Xbox Game Bar.&#x0a;3. Open 'Crosshair Studio' from the Widget Menu at the top bar.&#x0a;4. Click 'Center Screen' and click the Pin icon (top-right of the widget).&#x0a;5. Press Windows Key + G again to return to your game — your custom crosshair stays locked dead-center and syncs live with CrosshairStudio.exe!" />
+                <Button Content="Open Xbox Game Bar (Win + G)"
+                        Click="OnOpenGameBarClicked"
+                        Background="#FF4655" Foreground="White" FontWeight="Bold"
+                        Padding="16,8" CornerRadius="5" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</Page>

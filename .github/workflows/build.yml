@@ -1,0 +1,87 @@
+name: Build Desktop Studio & Xbox Game Bar Extension
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build Desktop Studio & Run Anti-Cheat Safety Audit
+        shell: pwsh
+        run: |
+          powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 -RunTest
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Restore NuGet Packages for Xbox Game Bar Widget
+        shell: pwsh
+        run: |
+          nuget restore .\gamebar-extension\CrosshairGameBarWidget.sln
+
+      - name: Generate Self-Signed AppX Certificate & Build Game Bar Extension
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $uapDir = "C:\Program Files (x86)\Windows Kits\10\Platforms\UAP"
+          $sdkVer = (Get-ChildItem $uapDir -Directory | Sort-Object Name -Descending | Select-Object -First 1).Name
+          Write-Host "Detected UAP TargetPlatformVersion: $sdkVer"
+
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "artifacts\gamebar"
+          New-Item -ItemType Directory -Path $outDir -Force | Out-Null
+
+          $pwd = ConvertTo-SecureString -String "CrosshairStudioBuild2026!" -Force -AsPlainText
+          $cert = New-SelfSignedCertificate `
+            -Type Custom `
+            -Subject "CN=CrosshairStudioOpenSource" `
+            -KeyUsage DigitalSignature `
+            -FriendlyName "Crosshair Studio Game Bar Extension" `
+            -CertStoreLocation "Cert:\CurrentUser\My" `
+            -TextExtension @("2.5.29.37={text}1.3.6.1.5.5.7.3.3", "2.5.29.19={text}")
+
+          $cerPath = Join-Path $outDir "CrosshairStudioGameBar.cer"
+          Export-Certificate -Cert $cert -FilePath $cerPath | Out-Null
+
+          msbuild .\gamebar-extension\CrosshairGameBarWidget.csproj `
+            /p:Configuration=Release `
+            /p:Platform=x64 `
+            /p:TargetPlatformVersion=$sdkVer `
+            /p:UapAppxPackageBuildMode=SideloadOnly `
+            /p:AppxBundle=Never `
+            /p:AppxPackageDir="$outDir\" `
+            /p:AppxPackageSigningEnabled=true `
+            /p:PackageCertificateThumbprint="$($cert.Thumbprint)"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "UWP Xbox Game Bar MSBuild failed with exit code $LASTEXITCODE"
+          }
+
+          # Create release zip archives
+          $releaseDir = Join-Path $env:GITHUB_WORKSPACE "artifacts\release"
+          New-Item -ItemType Directory -Path $releaseDir -Force | Out-Null
+
+          Compress-Archive -Path "$outDir\*" -DestinationPath "$releaseDir\CrosshairStudio-GameBar-Extension-x64.zip" -Force
+
+          $bundleStage = Join-Path $env:GITHUB_WORKSPACE "artifacts\bundle"
+          New-Item -ItemType Directory -Path "$bundleStage\dist\gamebar-extension" -Force | Out-Null
+          Copy-Item ".\dist\CrosshairStudio.exe" "$bundleStage\dist\CrosshairStudio.exe"
+          Copy-Item "$outDir\*" "$bundleStage\dist\gamebar-extension\" -Recurse
+          Copy-Item ".\run.bat" "$bundleStage\run.bat"
+          Copy-Item ".\install-fullscreen-extension.ps1" "$bundleStage\install-fullscreen-extension.ps1"
+          Copy-Item ".\README.md" "$bundleStage\README.md"
+          Compress-Archive -Path "$bundleStage\*" -DestinationPath "$releaseDir\CrosshairStudio-v2.0-Full-Windows-x64.zip" -Force
+
+      - name: Upload Built Packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: crosshair-studio-packages
+          path: artifacts/release/*.zip

@@ -16,6 +16,7 @@ namespace CrosshairStudio
         private static OverlayWindow _overlayWindow;
         private static CustomizerWindow _customizerWindow;
         private static AppConfig _config;
+        private static GameBarSyncServer _syncServer;
 
         [STAThread]
         public static int Main(string[] args)
@@ -75,6 +76,13 @@ namespace CrosshairStudio
 
             if (!isSelfTest)
             {
+                _syncServer = new GameBarSyncServer(
+                    () => _config.ActiveSettings,
+                    () => app.Dispatcher.BeginInvoke(new Action(() =>
+                    {
+                        if (_customizerWindow != null) _customizerWindow.CycleNextPreset();
+                    })));
+                _syncServer.Start();
                 InitializeTrayIcon(app);
             }
 
@@ -181,6 +189,11 @@ namespace CrosshairStudio
 
         private static void CleanupTray()
         {
+            if (_syncServer != null)
+            {
+                _syncServer.Dispose();
+                _syncServer = null;
+            }
             if (_trayIcon != null)
             {
                 _trayIcon.Visible = false;

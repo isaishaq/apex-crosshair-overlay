@@ -38,6 +38,7 @@
     <Compile Include="src\Native\Win32Interop.cs" />
     <Compile Include="src\Rendering\CrosshairRenderer.cs" />
     <Compile Include="src\Services\ConfigService.cs" />
+    <Compile Include="src\Services\GameBarSyncServer.cs" />
     <Compile Include="src\UI\CustomizerWindow.cs" />
     <Compile Include="src\UI\OverlayWindow.cs" />
   </ItemGroup>

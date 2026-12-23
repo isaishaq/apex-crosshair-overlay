@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -265,6 +266,7 @@ namespace CrosshairStudio.UI
             };
             StackPanel leftCol = new StackPanel();
             leftCol.Children.Add(BuildPreviewCard());
+            leftCol.Children.Add(BuildExclusiveFullscreenCard());
             leftCol.Children.Add(BuildProfilesCard());
             leftCol.Children.Add(BuildHotkeysCard());
             leftScroll.Content = leftCol;
@@ -363,6 +365,115 @@ namespace CrosshairStudio.UI
                 _previewBackdrop.Background = CreatePreviewGradient(topHex, bottomHex);
             };
             return btn;
+        }
+
+        private UIElement BuildExclusiveFullscreenCard()
+        {
+            StackPanel sp = new StackPanel();
+            sp.Children.Add(CreateSectionHeader("EXCLUSIVE FULLSCREEN (GAME BAR)", "Like Crosshair X: renders inside Exclusive Fullscreen via Win+G"));
+
+            TextBlock steps = new TextBlock
+            {
+                Text = "1. Click 'Install Extension' once.\n2. Press Win + G in-game, open 'Crosshair Studio' & click Pin.\n3. Live-syncs automatically with all sliders in this Studio!",
+                FontSize = 11,
+                Foreground = TextMuted,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 6, 0, 8)
+            };
+            sp.Children.Add(steps);
+
+            Grid btnRow = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            btnRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            btnRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
+            btnRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+            Button installBtn = CreateStyledButton("Install Extension", AccentRed, Brushes.White, true);
+            installBtn.FontSize = 11;
+            installBtn.Padding = new Thickness(6, 5, 6, 5);
+            installBtn.Click += (s, e) => LaunchFullscreenExtensionInstaller();
+            Grid.SetColumn(installBtn, 0);
+            btnRow.Children.Add(installBtn);
+
+            Button openGameBarBtn = CreateStyledButton("Open Widget (Win+G)", BgInput, AccentCyan, false);
+            openGameBarBtn.FontSize = 11;
+            openGameBarBtn.Padding = new Thickness(6, 5, 6, 5);
+            openGameBarBtn.Click += (s, e) => OpenGameBarWidgetUri();
+            Grid.SetColumn(openGameBarBtn, 2);
+            btnRow.Children.Add(openGameBarBtn);
+
+            sp.Children.Add(btnRow);
+
+            TextBlock syncBadge = new TextBlock
+            {
+                Text = "● Live Sync Server Active (127.0.0.1:47832)",
+                FontSize = 10.5,
+                Foreground = AccentGreen
+            };
+            sp.Children.Add(syncBadge);
+
+            return WrapCard(sp);
+        }
+
+        private void LaunchFullscreenExtensionInstaller()
+        {
+            try
+            {
+                string baseDir = AppDomain.CurrentDomain.BaseDirectory;
+                string[] candidates = new[]
+                {
+                    System.IO.Path.Combine(baseDir, "install-fullscreen-extension.ps1"),
+                    System.IO.Path.Combine(baseDir, "..", "install-fullscreen-extension.ps1"),
+                    System.IO.Path.Combine(baseDir, "gamebar-extension", "install-fullscreen-extension.ps1")
+                };
+
+                string scriptPath = null;
+                foreach (string c in candidates)
+                {
+                    if (System.IO.File.Exists(c))
+                    {
+                        scriptPath = System.IO.Path.GetFullPath(c);
+                        break;
+                    }
+                }
+
+                if (scriptPath == null)
+                {
+                    ShowFeedback("Installer script install-fullscreen-extension.ps1 not found.", true);
+                    return;
+                }
+
+                ProcessStartInfo psi = new ProcessStartInfo
+                {
+                    FileName = "powershell.exe",
+                    Arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + scriptPath + "\"",
+                    UseShellExecute = true
+                };
+                Process.Start(psi);
+                ShowFeedback("Launched Xbox Game Bar Extension installer...", false);
+            }
+            catch (Exception ex)
+            {
+                ShowFeedback("Could not launch installer: " + ex.Message, true);
+            }
+        }
+
+        private void OpenGameBarWidgetUri()
+        {
+            try
+            {
+                // Activate our Xbox Game Bar widget directly via official ms-gamebarwidget protocol
+                ProcessStartInfo psi = new ProcessStartInfo
+                {
+                    FileName = "ms-gamebar://",
+                    UseShellExecute = true
+                };
+                Process.Start(psi);
+                ShowFeedback("Opened Xbox Game Bar! Select 'Crosshair Studio' from Widgets & click Pin.", false);
+            }
+            catch
+            {
+                ShowFeedback("Press Win + G on your keyboard to open Xbox Game Bar.", false);
+            }
         }
 
         private Brush CreatePreviewGradient(string topHex, string bottomHex)
