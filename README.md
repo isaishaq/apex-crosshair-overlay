@@ -20,9 +20,26 @@
 
 ---
 
+## Dual-Mode Display Engine (Exclusive Fullscreen + Borderless Window)
+
+Just like **Crosshair X on Steam**, **Crosshair Overlay Studio v2.0** supports **BOTH** display modes while staying **100% Easy Anti-Cheat (EAC) safe**:
+
+### Mode 1: Exclusive Fullscreen Mode (via Official Xbox Game Bar Extension — `Win + G`)
+Because Exclusive Fullscreen games bypass Windows DWM, drawing over them normally requires injecting a DirectX DLL (which triggers anti-cheat blocks/flags). Just like **Crosshair X**, this project includes a companion **UWP Xbox Game Bar Widget (`microsoft.gameBarUIExtension`)** so Microsoft's own signed, EAC-whitelisted Xbox Game Bar renders your custom reticle directly over **Exclusive Fullscreen** games:
+1. Open **Crosshair Studio** (`run.bat`) and click **`Install Extension`** in the **Exclusive Fullscreen (Game Bar)** card *(or run `.\install-fullscreen-extension.ps1`)*.
+2. Launch **Apex Legends** (or any FPS game) in **Exclusive Fullscreen** mode.
+3. Press **`Win + G`** to open Xbox Game Bar → open **Widget Menu → Crosshair Studio**.
+4. Click **`Center Screen`** and click the **📌 Pin** icon at the top-right of the widget, then press **`Win + G`** to return to your game!
+5. When Game Bar closes, all widget chrome/borders disappear completely, leaving a **100% click-through floating crosshair** that **live-syncs in real time** (`127.0.0.1:47832`) whenever you adjust sliders in Crosshair Studio (plus `Ctrl + Alt + C` in-game preset cycling).
+
+### Mode 2: Borderless Window / Windowed Mode (Instant Zero-Install Micro-Overlay)
+Works immediately out-of-the-box via `run.bat` (`dist\CrosshairStudio.exe`) using a shrink-wrapped `46×46 px` native Win32 click-through desktop widget with `F8` / `F9` / `F10` global hotkeys.
+
+---
+
 ## Works With Apex Legends & Any FPS / Shooter Game
 
-Works out-of-the-box over **any game running in `Borderless Window` (or `Windowed`) display mode** on Windows 10 & Windows 11, including:
+Works over **Exclusive Fullscreen** (via the included Xbox Game Bar Extension) AND **Borderless Window / Windowed** mode on Windows 10 & Windows 11, including:
 
 | Battle Royale & Extraction | Tactical & Arena FPS | Survival & Hero Shooters |
 | :--- | :--- | :--- |
@@ -94,6 +111,10 @@ Every Windows 10 & Windows 11 PC already includes the `.NET Framework 4.x` compi
 ## Project Structure
 
 ```text
+├── gamebar-extension/                # UWP Xbox Game Bar Widget (Exclusive Fullscreen Mode)
+│   ├── Package.appxmanifest          # microsoft.gameBarUIExtension (Pinning + Transparency)
+│   ├── CrosshairWidgetPage.xaml/.cs  # Auto-centered click-through Game Bar reticle + live sync
+│   └── CrosshairGameBarWidget.csproj # UWP AppContainer project (Microsoft.Gaming.XboxGameBar)
 ├── src/
 │   ├── app.manifest                  # Standard-user (asInvoker, uiAccess=false) Win32 manifest
 │   ├── Program.cs                    # Entry point, single-instance guard, system tray & hotkeys
@@ -101,12 +122,15 @@ Every Windows 10 & Windows 11 PC already includes the `.NET Framework 4.x` compi
 │   ├── Models/CrosshairConfig.cs     # Reticle settings, dynamic tight bounding-box & presets
 │   ├── Native/Win32Interop.cs        # Minimal Win32 P/Invoke (click-through, RegisterHotKey, DPI)
 │   ├── Rendering/CrosshairRenderer.cs# Shared 1:1 vector reticle renderer (overlay & preview)
-│   ├── Services/ConfigService.cs     # JSON persistence (settings.json) & clipboard share codes
+│   ├── Services/
+│   │   ├── ConfigService.cs          # JSON persistence (settings.json) & clipboard share codes
+│   │   └── GameBarSyncServer.cs      # Loopback (127.0.0.1:47832) real-time Game Bar sync
 │   └── UI/
 │       ├── OverlayWindow.cs          # Shrink-wrapped micro-window reticle widget
 │       └── CustomizerWindow.cs       # Dark-themed real-time customization studio
 ├── CrosshairStudio.csproj            # Visual Studio / MSBuild project file
 ├── build.ps1 / build.bat             # Zero-dependency PowerShell / Batch build scripts
+├── install-fullscreen-extension.ps1  # One-click Exclusive Fullscreen Game Bar Widget installer
 ├── verify-safety.ps1                 # Static, PE binary, manifest & runtime EAC safety auditor
 └── run.bat                           # One-click build-if-needed & launch helper
 ```
